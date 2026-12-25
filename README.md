@@ -1,64 +1,74 @@
 # SECU Password Generator — Android
 
-Secure Argon2id-based deterministic password generator for Android and iOS.
+Deterministic password generator for Android. Derives site passwords from a
+master password with Argon2id. No passwords are stored, and the app requires no
+network access.
 
-Cross-platform compatible with [SECU-Exe](https://github.com/secu/secu-exe) (Windows/Linux desktop).
+Version 3.0.0 uses the same salt profile and output as
+[SECU-Exe v3.0.0](https://github.com/xamnidn/secu-exe) when both use portable
+mode (Bind to Device OFF) with identical inputs and settings. Android only;
+there is no iOS app in this repository.
 
-## Features
+## Profiles
 
-- **Argon2id key derivation** — OWASP-recommended memory-hard hashing
-- **Fixed memory cost** — always 64 MB, ensures identical passwords across all platforms
-- **Deterministic output** — same master password + service = same generated password everywhere
-- **Device binding** — optional hardware-bound password using Android Keystore
-- **Automatic clipboard clearing** — clipboard overwritten after 10 seconds
-- **Rotation version** — change passwords without changing master password
-- **Cross-platform compatible** — identical inputs produce identical passwords on SECU-Exe (desktop)
+- **v3.0.0 (default)**: `argon2id$v=19$m=65536,t=3,p=4:{device}:{service}:{version}`
+- **Fixed Argon2id parameters**: 3 iterations, 65,536 KB memory, 4 lanes, 32-byte hash
+- **Length mixing**: the requested length is hashed into expansion, so a
+  16-character password is not a prefix of the 24-character password
+- **Character-class guarantee**: each enabled class appears at least once.
+  `Symbols` is one whole 28-character class
+  (`!@#$%^&*()_+-=[]{}|;:,.<>?/~`); custom symbol subsets are not supported
+- **Normalized service names**: trimmed, Unicode category `C` rejected, NFC,
+  lowercased with `Locale.ROOT`, and `:` rejected
+- **Version range**: VER 1-999; length 8-128
+- **Device binding**: optional; uses Android Keystore-backed
+  `EncryptedSharedPreferences` and a random device tag. Device-bound passwords
+  are not portable to other devices
 
-## Tech Stack
+## Compatibility with v1.3.0
 
-- **Language:** Kotlin
-- **UI:** Jetpack Compose + Material 3
-- **Crypto:** Bouncy Castle (bcprov-jdk18on 1.77) — Argon2id, RFC 9106 compliant
-- **Build:** Gradle KTS, AGP 8.2.2
-
-## Zero Trust & Security Principles
-
-- 100% offline — no network access required or permitted
-- No passwords stored — all derived deterministically on demand
-- Master password never leaves device memory
-- Device ID (when bound) stored in Android Keystore (hardware-backed)
-- Clipboard auto-cleared with random data overwrite after 10 seconds
-
-## Build
+Passwords created by SECU Mobile 1.3.0 use the legacy salt
+`v1.3.0::{service}:{version}` and are not reproduced by v3.0.0. Regenerate
+legacy passwords with the desktop CLI:
 
 ```bash
+python main.py legacy --service google.com --version 1 --length 16
+```
+
+The legacy profile uses the old salt, no class enforcement, and no length
+mixing. Its Argon2 memory cost is fixed at 64 MiB.
+
+## Build and test
+
+Requirements: JDK 17 and Android SDK 34.
+
+```bash
+./gradlew testDebugUnitTest
 ./gradlew assembleDebug
 ```
 
-Output APK: `app/build/outputs/apk/debug/`
+Release builds are signed in GitHub Actions from repository secrets:
 
-## Cross-Platform Compatibility
+- `SECU_KEYSTORE_BASE64` — base64-encoded PKCS#12 keystore
+- `SECU_STORE_PASSWORD` — keystore password
+- `SECU_KEY_ALIAS` — signing key alias
+- `SECU_KEY_PASSWORD` — signing key password
 
-SECU-Android and SECU-Exe (desktop) produce **identical passwords** when:
+The keystore and passwords are not stored in the repository. A local signed
+release can be built by setting the same values as environment variables
+(`SECU_KEYSTORE_PATH` for the keystore file path).
 
-1. Same master password
-2. Same service name (case-insensitive, NFC-normalized)
-3. Same rotation version
-4. Same character set selection
-5. Device binding is OFF (portable mode)
+## Security notes
 
-### Verified Parameters
-
-| Parameter | Android | Desktop |
-|-----------|---------|---------|
-| Algorithm | Argon2id | Argon2id |
-| Memory cost | 65,536 KB (fixed) | 65,536 KB (fixed) |
-| Time cost | 3 | 3 |
-| Parallelism | 4 | 4 |
-| Hash length | 32 bytes | 32 bytes |
-| Expansion | SHA-256 + rejection sampling | SHA-256 + rejection sampling |
-| Salt format | `v1.3.0::{device}:{service}:{version}` | `v1.3.0::{device}:{service}:{version}` |
-| Charset (symbols) | `!@#$%^&*()_+-=[]{}|;:,.<>?/~` | `!@#$%^&*()_+-=[]{}|;:,.<>?/~` |
+- Clipboard copy is overwritten with 48 random bytes after 10 seconds
+- Master password and generated password are cleared from the UI after 10 seconds
+- If the device is compromised, clipboard and memory are not protected
+- The release APK is signed by the SECU CI key; verify the SHA-256 checksum
+  published with each GitHub Release
+- Release signing certificate SHA-256:
+  `3B:2C:2A:6D:5E:1F:61:B6:56:FF:AF:BF:06:9A:C8:F3:11:0A:39:8E:50:74:90:7F:EF:9F:9E:FC:AD:0F:3E:F5`
+- Version 1.3.0 was signed with an exposed key. Version 3.0.0 uses a new key,
+  so an installed 1.3.0 APK must be uninstalled before installing 3.0.0
 
 ## License
 

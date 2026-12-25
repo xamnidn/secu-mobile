@@ -51,15 +51,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             try {
                 val result = withContext(Dispatchers.Default) {
+                    require(length in 8..CryptoEngine.MAX_LENGTH) {
+                        "Password length must be between 8 and ${CryptoEngine.MAX_LENGTH}"
+                    }
                     val normalizedService = ServiceNormalizer.normalize(rawService)
                     val charset = CryptoEngine.buildCharset(upper, lower, numbers, symbols)
+                    val required = CryptoEngine.requiredSets(upper, lower, numbers, symbols)
 
                     val deviceComponent = if (deviceBind) {
                         DeviceIdManager.getDeviceId(getApplication())
                     } else ""
 
                     val salt = SaltBuilder.build(normalizedService, deviceComponent, rotationVersion)
-                    val password = CryptoEngine.derivePassword(masterPassword, salt, charset, length)
+                    val password = CryptoEngine.derivePassword(masterPassword, salt, charset, length, required)
                     val entropy = length * (ln(charset.length.toDouble()) / ln(2.0))
 
                     Pair(password, entropy)

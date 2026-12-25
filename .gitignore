@@ -14,5 +14,8 @@ Thumbs.db
 build_log.txt
 *.hprof
 
-# Local properties
+# Local properties / signing material
 local.properties
+*.keystore
+*.jks
+*.p12

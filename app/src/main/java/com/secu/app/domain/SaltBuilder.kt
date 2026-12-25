@@ -4,11 +4,12 @@ import com.secu.app.data.ServiceNormalizer
 
 object SaltBuilder {
 
-    private const val VERSION_TAG = "v1.3.0"
+    const val PROFILE_V2 = "argon2id\$v=19\$m=65536,t=3,p=4"
 
     fun build(serviceName: String, deviceComponent: String = "", rotationVersion: Int = 1): String {
         val normalizedService = ServiceNormalizer.normalize(serviceName)
         require(normalizedService.isNotEmpty()) { "Service name must not be blank" }
-        return "$VERSION_TAG:$deviceComponent:$normalizedService:$rotationVersion"
+        require(rotationVersion in 1..999) { "Rotation version must be between 1 and 999" }
+        return "$PROFILE_V2:$deviceComponent:$normalizedService:$rotationVersion"
     }
 }

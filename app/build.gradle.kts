@@ -3,16 +3,27 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+val releaseKeystorePath = System.getenv("SECU_KEYSTORE_PATH")
+val releaseStorePassword = System.getenv("SECU_STORE_PASSWORD")
+val releaseKeyAlias = System.getenv("SECU_KEY_ALIAS")
+val releaseKeyPassword = System.getenv("SECU_KEY_PASSWORD")
+val hasReleaseSigning = !releaseKeystorePath.isNullOrBlank() &&
+    !releaseStorePassword.isNullOrBlank() &&
+    !releaseKeyAlias.isNullOrBlank() &&
+    !releaseKeyPassword.isNullOrBlank()
+
 android {
     namespace = "com.secu.app"
     compileSdk = 34
 
     signingConfigs {
-        create("release") {
-            storeFile = file("secu.keystore")
-            storePassword = "SECRET_REMOVED"
-            keyAlias = "secu"
-            keyPassword = "SECRET_REMOVED"
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = file(releaseKeystorePath!!)
+                storePassword = releaseStorePassword!!
+                keyAlias = releaseKeyAlias!!
+                keyPassword = releaseKeyPassword!!
+            }
         }
     }
 
@@ -20,8 +31,8 @@ android {
         applicationId = "com.secu.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.3.0"
+        versionCode = 2
+        versionName = "3.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -31,7 +42,7 @@ android {
 
     buildTypes {
         release {
-            signingConfig = signingConfigs.getByName("release")
+            signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = false
             isShrinkResources = false
             proguardFiles(
@@ -88,6 +99,9 @@ dependencies {
     implementation("org.bouncycastle:bcprov-jdk18on:1.77")
     implementation("androidx.security:security-crypto:1.0.0")
 
-    testImplementation("junit:junit:4.13.2")
     testImplementation("org.junit.jupiter:junit-jupiter:5.10.1")
+}
+
+tasks.withType<Test> {
+    useJUnitPlatform()
 }

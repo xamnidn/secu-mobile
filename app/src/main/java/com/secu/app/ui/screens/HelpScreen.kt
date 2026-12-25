@@ -36,16 +36,18 @@ fun HelpScreen(onBack: () -> Unit) {
         ) {
             HelpSection("Password Generation") {
                 HelpBullet("Enter your master password (memorized only, never stored)")
-                HelpBullet("Enter service name (e.g., google.com) - auto-normalized")
-                HelpBullet("Set VER (rotation version) - start at 1, increment when a site requires a new password")
-                HelpBullet("Press Generate - deterministic output based solely on your inputs")
+                HelpBullet("Enter service name (e.g., google.com) - trimmed, NFC-normalized, lowercased; ':' and Unicode category C characters are rejected")
+                HelpBullet("Set VER (rotation version, 1-999) - start at 1, increment when a site requires a new password")
+                HelpBullet("Press Generate - deterministic v3 output based solely on your inputs")
                 HelpBullet("Copy password to clipboard - auto-cleared after 10 seconds")
+                HelpBullet("Password and master fields clear after 10 seconds")
             }
 
             HelpSection("Advanced Options") {
-                HelpBullet("Character Set: select which character types to include (A-Z, a-z, 0-9, symbols)")
-                HelpBullet("Password Length: set between 8-128 characters")
-                HelpBullet("Bind to Device: lock password to this specific device using Android Keystore")
+                HelpBullet("Character Set: select A-Z, a-z, 0-9, symbols. At least one class is required; each enabled class appears at least once")
+                HelpBullet("Symbols is all-or-nothing: all 28 symbols (!@#\$%^&*()_+-=[]{}|;:,.<>?/~), or none. Custom subsets are not supported")
+                HelpBullet("Password Length: 8-128 characters")
+                HelpBullet("Bind to Device: lock password to this device using Android Keystore. Leave OFF for portable use across desktop and mobile")
             }
 
             HelpSection("Clipboard Security") {
@@ -55,11 +57,17 @@ fun HelpScreen(onBack: () -> Unit) {
                 HelpBullet("Other apps on the same device can read clipboard during the 10-second window")
             }
 
+            HelpSection("Compatibility") {
+                HelpBullet("Portable mode (Bind to Device OFF) matches SECU desktop v3.0.0 when master, service, VER, length, and character classes are identical")
+                HelpBullet("Device-bound passwords depend on the device tag and do not transfer to other devices")
+                HelpBullet("Passwords from SECU Mobile 1.3.0 do not match v3.0.0; use the desktop 'legacy' CLI to regenerate old passwords")
+            }
+
             HelpSection("Important Notes") {
                 HelpBullet("SECU is 100% offline - no network access required or permitted")
                 HelpBullet("No passwords are ever stored or transmitted")
                 HelpBullet("Losing your master password means permanent loss of all generated passwords")
-                HelpBullet("Cross-platform compatible: same inputs produce identical passwords on SECU desktop (Windows/Linux)")
+                HelpBullet("Same inputs and settings always produce the same password on supported SECU v3 apps")
             }
         }
     }

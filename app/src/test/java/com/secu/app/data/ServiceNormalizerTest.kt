@@ -94,6 +94,26 @@ class ServiceNormalizerTest {
         fun digitsAndHyphens() {
             assertEquals("app-123", ServiceNormalizer.normalize("App-123"))
         }
+
+        @Test
+        @DisplayName("rejects control characters")
+        fun rejectsControlCharacters() {
+            val ex = assertThrows(IllegalArgumentException::class.java) {
+                ServiceNormalizer.normalize("bad\nname")
+            }
+            assertEquals("Service name must not contain control characters.", ex.message)
+        }
+
+        @Test
+        @DisplayName("rejects Unicode format characters")
+        fun rejectsFormatCharacters() {
+            assertThrows(IllegalArgumentException::class.java) {
+                ServiceNormalizer.normalize("bad\u200Dname")
+            }
+            assertThrows(IllegalArgumentException::class.java) {
+                ServiceNormalizer.normalize("\u202Eevil")
+            }
+        }
     }
 
     // ── preview() ───────────────────────────────────────────────
@@ -147,6 +167,12 @@ class ServiceNormalizerTest {
         @DisplayName("returns empty string for empty input")
         fun emptyInput() {
             assertEquals("", ServiceNormalizer.preview(""))
+        }
+
+        @Test
+        @DisplayName("returns empty string for control character input")
+        fun controlInput() {
+            assertEquals("", ServiceNormalizer.preview("bad\nname"))
         }
     }
 }

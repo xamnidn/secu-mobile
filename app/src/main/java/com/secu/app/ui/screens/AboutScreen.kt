@@ -38,24 +38,50 @@ fun AboutScreen(onBack: () -> Unit) {
         ) {
             Text("SECU Password Generator", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurface)
             Spacer(Modifier.height(4.dp))
-            Text("v1.3.0", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("v3.0.0", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(16.dp))
 
             CryptoParamCard("Crypto Parameters") {
                 CryptoParam("Algorithm", "Argon2id")
                 CryptoParam("Time cost", "3 iterations")
                 CryptoParam("Memory", "65,536 KB (64 MB)")
-                CryptoParam("Parallelism", "4 threads")
+                CryptoParam("Parallelism", "4 lanes")
                 CryptoParam("Hash length", "32 bytes (256-bit)")
-                CryptoParam("Expansion", "SHA-256 + rejection sampling")
-                CryptoParam("Profile", "OWASP Interactive Login")
+                CryptoParam("Expansion", "SHA-256, length-mixed, rejection sampling")
+                CryptoParam("Classes", "Each enabled class appears at least once")
+                CryptoParam("Profile", "SECU v2/v3")
             }
 
             Spacer(Modifier.height(12.dp))
 
             CryptoParamCard("Salt Format") {
-                CryptoParam("Portable", "v1.3.0::service:version")
-                CryptoParam("Device-bound", "v1.3.0:device_id:service:version")
+                CryptoParam("Profile", "argon2id\$v=19\$m=65536,t=3,p=4")
+                CryptoParam("Portable", "profile::service:version")
+                CryptoParam("Device-bound", "profile:device_id:service:version")
+            }
+
+            Spacer(Modifier.height(12.dp))
+
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                elevation = CardDefaults.cardElevation(1.dp)
+            ) {
+                Column(modifier = Modifier.padding(12.dp)) {
+                    Text(
+                        text = "Compatibility",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = "Portable mode matches SECU desktop v3.0.0. Passwords from SECU Mobile 1.3.0 require the desktop legacy CLI.",
+                        fontSize = 10.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        lineHeight = 14.sp
+                    )
+                }
             }
 
             Spacer(Modifier.height(12.dp))

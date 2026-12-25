@@ -4,53 +4,37 @@ import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 
-/**
- * Provides a compile-time constant for [BuildConfig.VERSION_NAME] in the unit test environment.
- * This avoids dependency on the Android-generated BuildConfig and keeps tests self-contained.
- */
-object BuildConfig {
-    const val VERSION_NAME = "1.3.0"
-}
-
 class SaltBuilderTest {
 
+    private val profile = SaltBuilder.PROFILE_V2
+
     @Test
-    fun `build should prefix salt with version tag and colon`() {
+    fun `build uses the v2 profile prefix`() {
         val salt = SaltBuilder.build("example.com")
-        assertTrue(salt.startsWith("v${BuildConfig.VERSION_NAME}:"))
+        assertEquals("$profile::example.com:1", salt)
     }
 
     @Test
-    fun `build should suffix salt with colon 1`() {
-        val salt = SaltBuilder.build("example.com")
-        assertTrue(salt.endsWith(":1"))
-    }
-
-    @Test
-    fun `build without device component should produce empty device field`() {
+    fun `build without device component uses empty device field`() {
         val salt = SaltBuilder.build("google.com")
-        // The device component is empty, so two consecutive colons after version
-        val expectedPrefix = "v${BuildConfig.VERSION_NAME}::"
-        assertTrue(salt.startsWith(expectedPrefix))
+        assertTrue(salt.startsWith("$profile::"))
     }
 
     @Test
-    fun `build with device component should include it after version`() {
+    fun `build with device component includes it after the profile`() {
         val device = "abc123device-id"
         val salt = SaltBuilder.build("google.com", device)
-        val expectedPrefix = "v${BuildConfig.VERSION_NAME}:$device:"
-        assertTrue(salt.startsWith(expectedPrefix))
+        assertEquals("$profile:$device:google.com:1", salt)
     }
 
     @Test
-    fun `build should use normalized (lowercased) service name`() {
+    fun `build uses normalized lowercased service name`() {
         val salt = SaltBuilder.build("Google.Com")
-        // The service part should be lowercased after normalization
         assertTrue(salt.endsWith(":google.com:1"))
     }
 
     @Test
-    fun `build should throw when service name is blank after normalization`() {
+    fun `build throws when service name is blank after normalization`() {
         val exception = assertThrows<IllegalArgumentException> {
             SaltBuilder.build("   ")
         }
@@ -58,34 +42,40 @@ class SaltBuilderTest {
     }
 
     @Test
-    fun `build should throw when service name contains a colon`() {
+    fun `build throws when service name contains a colon`() {
         val exception = assertThrows<IllegalArgumentException> {
             SaltBuilder.build("evil:com")
         }
-        // Exception originates from ServiceNormalizer, message should be about colon
-        assertTrue(exception.message?.contains("colon") == true)
+        assertTrue(exception.message?.contains(":") == true)
     }
 
     @Test
-    fun `build salt must not contain any whitespace`() {
+    fun `build throws when rotation version is out of range`() {
+        assertThrows<IllegalArgumentException> { SaltBuilder.build("example.com", rotationVersion = 0) }
+        assertThrows<IllegalArgumentException> { SaltBuilder.build("example.com", rotationVersion = 1000) }
+    }
+
+    @Test
+    fun `build salt must not contain whitespace`() {
         val salt = SaltBuilder.build("example.com", "dev123")
         assertFalse(salt.contains(" "))
         assertFalse(salt.contains("\t"))
     }
 
     @Test
-    fun `build should produce exactly four colon-separated parts`() {
+    fun `build produces four colon-separated parts`() {
         val salt = SaltBuilder.build("service", "device")
         val parts = salt.split(":")
         assertEquals(4, parts.size)
-        assertEquals("1", parts.last())
+        assertEquals(profile, parts[0])
+        assertEquals("device", parts[1])
+        assertEquals("service", parts[2])
+        assertEquals("1", parts[3])
     }
 
     @Test
-    fun `build should handle empty device component correctly in full pattern`() {
+    fun `build handles empty device component in full pattern`() {
         val salt = SaltBuilder.build("my.service")
-        // format: v1.3.0::my.service:1
-        val regex = Regex("v\\d+\\.\\d+\\.\\d+::my\\.service:1")
-        assertTrue(salt.matches(regex))
+        assertEquals("$profile::my.service:1", salt)
     }
 }

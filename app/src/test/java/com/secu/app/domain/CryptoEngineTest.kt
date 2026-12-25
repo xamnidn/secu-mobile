@@ -6,10 +6,12 @@ import org.junit.jupiter.api.assertThrows
 
 class CryptoEngineTest {
 
+    private val profile = SaltBuilder.PROFILE_V2
+
     @Test
     fun `derivePassword produces deterministic output`() {
         val master = "mySecretMaster"
-        val salt = "v1.3.0::login.example.com:1"
+        val salt = "$profile::login.example.com:1"
         val charset = "abcdefghijklmnopqrstuvwxyz0123456789"
         val length = 20
 
@@ -20,12 +22,11 @@ class CryptoEngineTest {
 
     @Test
     fun `derivePassword different master produces different password`() {
-        val salt = "v1.3.0::test:1"
+        val salt = "$profile::test:1"
         val charset = "abc"
-        val length = 10
 
-        val p1 = CryptoEngine.derivePassword("master1", salt, charset, length)
-        val p2 = CryptoEngine.derivePassword("master2", salt, charset, length)
+        val p1 = CryptoEngine.derivePassword("master1", salt, charset, 10)
+        val p2 = CryptoEngine.derivePassword("master2", salt, charset, 10)
         assertNotEquals(p1, p2, "Different master passwords must give different results")
     }
 
@@ -33,26 +34,24 @@ class CryptoEngineTest {
     fun `derivePassword different service produces different password`() {
         val master = "commonMaster"
         val charset = "xyz"
-        val length = 12
 
-        val salt1 = "v1.3.0::serviceA:1"
-        val salt2 = "v1.3.0::serviceB:1"
-        val p1 = CryptoEngine.derivePassword(master, salt1, charset, length)
-        val p2 = CryptoEngine.derivePassword(master, salt2, charset, length)
+        val salt1 = "$profile::serviceA:1"
+        val salt2 = "$profile::serviceB:1"
+        val p1 = CryptoEngine.derivePassword(master, salt1, charset, 12)
+        val p2 = CryptoEngine.derivePassword(master, salt2, charset, 12)
         assertNotEquals(p1, p2, "Different services (salts) must give different passwords")
     }
 
     @Test
     fun `derivePassword respects length`() {
-        val length = 33
-        val password = CryptoEngine.derivePassword("master", "salt", "abcdef", length)
-        assertEquals(length, password.length, "Password length must match requested length")
+        val password = CryptoEngine.derivePassword("master", "$profile::salt:1", "abcdef", 33)
+        assertEquals(33, password.length, "Password length must match requested length")
     }
 
     @Test
     fun `derivePassword only uses characters from charset`() {
         val charset = "ABCDEF0123456789"
-        val password = CryptoEngine.derivePassword("master", "salt", charset, 50)
+        val password = CryptoEngine.derivePassword("master", "$profile::salt:1", charset, 50)
         password.forEach { char ->
             assertTrue(char in charset, "Password contains character '$char' not in charset")
         }
@@ -61,21 +60,108 @@ class CryptoEngineTest {
     @Test
     fun `derivePassword rejects empty charset`() {
         assertThrows<IllegalArgumentException> {
-            CryptoEngine.derivePassword("master", "salt", "", 10)
+            CryptoEngine.derivePassword("master", "$profile::salt:1", "", 10)
         }
     }
 
     @Test
-    fun `derivePassword matches desktop output`() {
-        val masterPassword = "MyMasterPass"
-        val salt = "v1.3.0::google.com:1"        // from SaltBuilder
-        val charset = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
-        val length = 16
-
-        // TODO: Replace with the actual expected output from the desktop reference implementation
-        val expected = "EXPECTED_DESKTOP_OUTPUT"
-
-        val actual = CryptoEngine.derivePassword(masterPassword, salt, charset, length)
-        assertEquals(expected, actual, "Output must match desktop implementation")
+    fun `derivePassword rejects invalid length`() {
+        assertThrows<IllegalArgumentException> {
+            CryptoEngine.derivePassword("master", "$profile::salt:1", "abc", 0)
+        }
+        assertThrows<IllegalArgumentException> {
+            CryptoEngine.derivePassword("master", "$profile::salt:1", "abc", 129)
+        }
     }
+
+    @Test
+    fun `all character classes off is rejected`() {
+        assertThrows<IllegalArgumentException> {
+            CryptoEngine.buildCharset(false, false, false, false)
+        }
+    }
+
+    @Test
+    fun `length is mixed into expansion`() {
+        val master = "master"
+        val salt = "$profile::example.com:1"
+        val charset = CryptoEngine.buildCharset(true, true, true, true)
+        val p16 = CryptoEngine.derivePassword(master, salt, charset, 16)
+        val p24 = CryptoEngine.derivePassword(master, salt, charset, 24)
+        assertFalse(p24.startsWith(p16), "Longer password must not extend the shorter one")
+    }
+
+    @Test
+    fun `each enabled class appears at least once`() {
+        val charset = CryptoEngine.buildCharset(true, true, true, true)
+        val required = CryptoEngine.requiredSets(true, true, true, true)
+        repeat(25) { index ->
+            val password = CryptoEngine.derivePassword(
+                "master-$index",
+                "$profile::example$index.com:1",
+                charset,
+                8,
+                required
+            )
+            assertTrue(password.any { it in 'A'..'Z' }, "Missing uppercase: $password")
+            assertTrue(password.any { it in 'a'..'z' }, "Missing lowercase: $password")
+            assertTrue(password.any { it in '0'..'9' }, "Missing digit: $password")
+            assertTrue(password.any { it in CryptoEngine.SYMBOLS }, "Missing symbol: $password")
+        }
+    }
+
+    @Test
+    fun `symbols can be disabled`() {
+        val password = CryptoEngine.derivePassword(
+            "master",
+            "$profile::github.com:1",
+            16,
+            upper = true,
+            lower = true,
+            numbers = true,
+            symbols = false
+        )
+        assertFalse(password.any { it in CryptoEngine.SYMBOLS })
+        assertTrue(password.any { it in 'A'..'Z' })
+        assertTrue(password.any { it in 'a'..'z' })
+        assertTrue(password.any { it in '0'..'9' })
+    }
+
+    @Test
+    fun `matches desktop v2 golden vectors`() {
+        // Generated by SECU desktop v2.0.0 (tests/vectors/kdf_v2.json).
+        val vectors = listOf(
+            Vector("correct horse battery staple", "$profile::google.com:1", 16, true, true, true, true, "YG+LJKXImp{G&12]"),
+            Vector("correct horse battery staple", "$profile::google.com:2", 24, true, true, true, true, "1zC8Yq{b[].Zt>aPd+CKL:}D"),
+            Vector("Tr0ub4dor&3xK9", "$profile::github.com:1", 16, true, true, true, false, "oH7kajpLnzkqrFsM"),
+            Vector(
+                "Tr0ub4dor&3xK9",
+                "$profile:2f34d8288bb2f1c1b4277f17d0947c7869899d89f127b94ace19904d0859846d:github.com:1",
+                20, true, true, true, true, "/([qOBAK~>I0GN]ILgjt"
+            ),
+            Vector("passphrase with spaces", "$profile::mail.example.org:1", 8, true, true, true, true, "XT5)s\$R0"),
+            // These hit the class-enforcement path (raw expansion misses a class).
+            Vector("class-check-master", "$profile::example.com:1", 8, true, true, true, true, "g[L7EOnJ"),
+            Vector("class-check-master", "$profile::example.com:2", 8, true, true, true, false, "CppxmQf6"),
+            Vector("class-check-master", "$profile::example.com:2", 9, true, false, true, false, "MYYUIZB1O"),
+        )
+
+        for (v in vectors) {
+            val charset = CryptoEngine.buildCharset(v.upper, v.lower, v.numbers, v.symbols)
+            val required = CryptoEngine.requiredSets(v.upper, v.lower, v.numbers, v.symbols)
+            val actual = CryptoEngine.derivePassword(v.master, v.salt, charset, v.length, required)
+            assertEquals(v.expected, actual, "Output must match desktop for ${v.master} / ${v.salt}")
+        }
+    }
+
+    private data class Vector(
+        val master: String,
+        val salt: String,
+        val length: Int,
+        val upper: Boolean,
+        val lower: Boolean,
+        val numbers: Boolean,
+        val symbols: Boolean,
+        val expected: String
+    )
 }
